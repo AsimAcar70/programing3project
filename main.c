@@ -18,7 +18,7 @@ void game(Player *player1, Player *player2){
     (void)player2;
 }
 void freeMemory(Move *moves, Pokemon *pokemons, RoundLog *logs) {
-    free(moves);                /* Safe even if NULL; avoids leaks once allocated */
+    free(moves);                /* Safe even if NULL avoids leaks once allocated */
     free(pokemons);
     free(logs);
 }
