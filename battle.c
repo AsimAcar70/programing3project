@@ -132,7 +132,7 @@ void applyDamage(Player *player1, Player *player2,
     }
 }
 /* Helper: prompts player for direction and steps (1-2) and updates position */
-static void movePlayer(Player *player) {
+static void movePlayer(Player *player, char *logBuf, size_t logSize) {
     int dir = 0;
     int steps = 1;
 
@@ -159,6 +159,13 @@ static void movePlayer(Player *player) {
     if (player->position.x >= BOARD_SIZE) player->position.x = BOARD_SIZE - 1;
     if (player->position.y < 0) player->position.y = 0;
     if (player->position.y >= BOARD_SIZE) player->position.y = BOARD_SIZE - 1;
+    
+    if (logBuf != NULL && logSize > 1) {
+        char line[LINE_BUF_LEN];
+        snprintf(line, sizeof(line), "%s moved to (%d, %d).\n",
+                 player->name, player->position.x, player->position.y);
+        strncat(logBuf, line, logSize - strlen(logBuf) - 1);
+    }
 }
 
 /* Helper: displays alive team members and switches active Pokemon */
@@ -217,7 +224,7 @@ static void promptPlayerTurn(Player *player, int *outChoice, int *outMoveIdx) {
             *outMoveIdx = movePick - 1;
         }
     } else if (choice == 2) {
-        movePlayer(player);
+        movePlayer(player, NULL, 0);
     } else if (choice == 3) {
         switchPokemon(player);
     }
