@@ -317,7 +317,7 @@ static void dealTeam(Player *player, const Pokemon *pool, int poolCount) {
         player->Pokemons[i] = pool[indices[i]];
         player->Pokemons[i].currentHp = player->Pokemons[i].maxHp;
     }
-    player->currentIndex = 1;
+    player->currentIndex = 0;
 }
 
 /*this here is the Master setup function it  loads types moves Pokémon and initializes both players */
