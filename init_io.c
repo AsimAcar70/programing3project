@@ -343,3 +343,9 @@ void initialize(Type types[NUM_TYPES], Move **moves, int *moveCount,
     player2->position.x = BOARD_SIZE - 1;
     player2->position.y = BOARD_SIZE - 1;
 }
+/* Frees all dynamically allocated arrays safely */
+void freeMemory(Move *moves, Pokemon *pokemons, RoundLog *logs) {
+    free(moves);
+    free(pokemons);
+    free(logs);
+}

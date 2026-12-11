@@ -3,14 +3,6 @@
 #include <time.h>               /* Provides time() to seed rand() once at startup */
 #include "game.h"
 
-
-
-void freeMemory(Move *moves, Pokemon *pokemons, RoundLog *logs) {
-    free(moves);                /* Safe even if NULL avoids leaks once allocated */
-    free(pokemons);
-    free(logs);
-}
-
 int main(void) {
     Type types[NUM_TYPES];                  /* Array of 18 Pokémon types */
     Move *moves = NULL;                     /* Dynamically allocated array of moves */
@@ -19,8 +11,6 @@ int main(void) {
     int pokemonCount = 0;                   /* Number of loaded Pokémon */
     Player player1;                         /* First player */
     Player player2;                         /* Second player */
-    
-    game(&player1, &player2);
 
     srand((unsigned int)time(NULL));        /* Seed random generator once at program start */
 
