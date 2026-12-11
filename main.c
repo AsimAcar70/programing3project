@@ -3,16 +3,7 @@
 #include <time.h>               /* Provides time() to seed rand() once at startup */
 #include "game.h"
 
-void initialize(Type types[NUM_TYPES], Move **moves, int *moveCount, Pokemon **pokemons, int *pokemonCount,
-                Player *player1, Player *player2) {
-    (void)types;
-    *moves = NULL;
-    *moveCount = 0;
-    *pokemons = NULL;
-    *pokemonCount = 0;
-    (void)player1;
-    (void)player2;
-}
+
 void game(Player *player1, Player *player2){
     (void)player1;
     (void)player2;

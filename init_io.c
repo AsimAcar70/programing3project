@@ -296,3 +296,50 @@ void initializePokemons(Pokemon **pokemons, int *pokemonCount,
     fclose(fp);
     *pokemonCount = loaded;
 }
+static void promptPlayerName(const char *prompt, char outName[NAME_LENG]) {
+    printf("%s", prompt);
+    if (fgets(outName, NAME_LENG, stdin) == NULL) {
+        strcpy(outName, "Trainer");
+        return;
+    }
+    outName[strcspn(outName, "\r\n")] = '\0';
+    if (outName[0] == '\0') {
+        strcpy(outName, "Trainer");
+    }
+}
+
+/*this assigns teame siye of 6  unique Pokémon from pool to one player */
+static void dealTeam(Player *player, const Pokemon *pool, int poolCount) {
+    int indices[TEAM_SIZE] = {0};
+    pickUniqueIndices(indices, TEAM_SIZE, poolCount);
+
+    for (int i = 0; i < TEAM_SIZE && i < poolCount; i++) {
+        player->Pokemons[i] = pool[indices[i]];
+        player->Pokemons[i].currentHp = player->Pokemons[i].maxHp;
+    }
+    player->currentIndex = 1;
+}
+
+/*this here is the Master setup function it  loads types moves Pokémon and initializes both players */
+void initialize(Type types[NUM_TYPES], Move **moves, int *moveCount,
+                Pokemon **pokemons, int *pokemonCount,
+                Player *player1, Player *player2) {
+    Type noneType;
+
+    initializeTypes(types, &noneType);
+    initializeMoves(moves, moveCount, types, &noneType);
+    initializePokemons(pokemons, pokemonCount, *moves, *moveCount, types, &noneType);
+
+    promptPlayerName("Enter Player 1 name: ", player1->name);
+    promptPlayerName("Enter Player 2 name: ", player2->name);
+
+    dealTeam(player1, *pokemons, *pokemonCount);
+    dealTeam(player2, *pokemons, *pokemonCount);
+
+    /*player 1 sttart at 0,0 player 2 strats at 9,9*/
+    player1->position.x = 0;
+    player1->position.y = 0;
+
+    player2->position.x = BOARD_SIZE - 1;
+    player2->position.y = BOARD_SIZE - 1;
+}
