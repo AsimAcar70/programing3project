@@ -188,3 +188,111 @@ void initializeMoves(Move **moves, int *moveCount,
     fclose(fp);
     *moveCount = loaded;
 }
+/* Helper: fills out[0..k-1] with k distinct random integers in [0, max - 1] */
+static void pickUniqueIndices(int *out, int k, int max) {
+    if (max <= 0 || k <= 0) {
+        return;
+    }
+    if (k > max) {
+        k = max;
+    }
+
+    int count = 0;
+    while (count < k) {
+        int candidate = rand() % max;
+        int duplicate = 0;
+
+        for (int i = 0; i < count; i++) {
+            if (out[i] == candidate) {
+                duplicate = 1;
+                break;
+            }
+        }
+
+        if (!duplicate) {
+            out[count] = candidate;
+            count++;
+        }
+    }
+}
+
+/* Dynamically allocates pokemons array, loads stats/types, and assigns 4 random moves each */
+void initializePokemons(Pokemon **pokemons, int *pokemonCount,
+                        const Move *moves, int moveCount,
+                        const Type types[NUM_TYPES], const Type *noneType) {
+    *pokemons = NULL;
+    *pokemonCount = 0;
+
+    int capacity = countNonEmptyLines("pokemon.txt");
+    if (capacity <= 0) {
+        return;
+    }
+
+    *pokemons = (Pokemon *)malloc(sizeof(Pokemon) * (size_t)capacity);
+    if (*pokemons == NULL) {
+        perror("Failed to allocate memory for pokemons");
+        exit(EXIT_FAILURE);
+    }
+
+    FILE *fp = fopen("pokemon.txt", "r");
+    if (fp == NULL) {
+        perror("Failed to open pokemon.txt");
+        free(*pokemons);
+        *pokemons = NULL;
+        exit(EXIT_FAILURE);
+    }
+
+    int loaded = 0;
+    char line[LINE_BUF_LEN];
+
+    while (loaded < capacity && fgets(line, sizeof(line), fp) != NULL) {
+        line[strcspn(line, "\r\n")] = '\0';
+        if (line[0] == '\0') {
+            continue;
+        }
+
+        char pokeName[NAME_LENG];
+        char type1Name[NAME_LENG];
+        char type2Name[NAME_LENG];
+        int hp = 0;
+        int atk = 0;
+        int def = 0;
+        int spAtk = 0;
+        int spDef = 0;
+        int spd = 0;
+
+        /* Expects: Name Type1 Type2 HP Attack Defense SpAtk SpDef Speed */
+        int parsed = sscanf(line, "%63s %63s %63s %d %d %d %d %d %d",
+                            pokeName, type1Name, type2Name,
+                            &hp, &atk, &def, &spAtk, &spDef, &spd);
+
+        if (parsed == 9) {
+            Pokemon *p = &(*pokemons)[loaded];
+            memset(p, 0, sizeof(*p));
+
+            strcpy(p->name, pokeName);
+            p->types[0] = resolveType(type1Name, types, noneType);
+            p->types[1] = resolveType(type2Name, types, noneType);
+
+            p->maxHp = hp;
+            p->currentHp = hp;
+            p->attack = atk;
+            p->defense = def;
+            p->spAtk = spAtk;
+            p->spDef = spDef;
+            p->speed = spd;
+
+            /* Assign up to 4 distinct moves from the loaded moves array */
+            int moveIndices[POKEMON_MOVES_COUNT] = {0};
+            pickUniqueIndices(moveIndices, POKEMON_MOVES_COUNT, moveCount);
+            for (int m = 0; m < POKEMON_MOVES_COUNT && m < moveCount; m++) {
+                p->moves[m] = moves[moveIndices[m]];
+            }
+
+            loaded++;
+        }
+    }
+
+    fclose(fp);
+    *pokemonCount = loaded;
+}
