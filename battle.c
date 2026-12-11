@@ -248,3 +248,53 @@ void roundTurn(int roundNumber, Player *player1, Player *player2,RoundLog *logEn
         snprintf(logEntry->summary, SUMM_LENGTH, "%s", logBuf);
     }
 }
+/* Helper: returns 1 if at least one Pokemon on the player's team has HP > 0 */
+static int hasAlivePokemon(const Player *player) {
+    for (int i = 0; i < TEAM_SIZE; i++) {
+        if (player->Pokemons[i].currentHp > 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Helper: switches active Pokemon automatically if the current one faints */
+static void ensureActiveAlive(Player *player) {
+    int idx = player->currentIndex;
+    if (idx < 0 || idx >= TEAM_SIZE || player->Pokemons[idx].currentHp <= 0) {
+        for (int i = 0; i < TEAM_SIZE; i++) {
+            if (player->Pokemons[i].currentHp > 0) {
+                player->currentIndex = i;
+                printf("%s sends out %s!\n", player->name, player->Pokemons[i].name);
+                return;
+            }
+        }
+    }
+}
+
+/* Runs the main battle loop until one player has no surviving Pokemon */
+void game(Player *player1, Player *player2) {
+    int roundNum = 1;
+    RoundLog currentLog;
+
+    while (hasAlivePokemon(player1) && hasAlivePokemon(player2)) {
+        ensureActiveAlive(player1);
+        ensureActiveAlive(player2);
+        if (!hasAlivePokemon(player1) || !hasAlivePokemon(player2)) {
+            break;
+        }
+
+        printBoard(player1, player2);
+        roundTurn(roundNum, player1, player2, &currentLog);
+        roundNum++;
+    }
+
+    printf("\n=== Match Over ===\n");
+    if (hasAlivePokemon(player1)) {
+        printf("Winner: %s!\n", player1->name);
+    } else if (hasAlivePokemon(player2)) {
+        printf("Winner: %s!\n", player2->name);
+    } else {
+        printf("Match ended in a draw!\n");
+    }
+}
