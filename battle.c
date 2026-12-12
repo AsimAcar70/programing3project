@@ -254,7 +254,6 @@ void roundTurn(int roundNumber, Player *player1, Player *player2, RoundLog *logE
         snprintf(logEntry->summary, SUMM_LENGTH, "%s", logBuf);
     }
 }
-
 /* Main battle loop: grows RoundLog history with realloc each round and frees at end */
 void game(Player *player1, Player *player2) {
     int roundNum = 1;
@@ -278,7 +277,6 @@ void game(Player *player1, Player *player2) {
         roundTurn(roundNum, player1, player2, &history[historyCount - 1]);
         roundNum++;
     }
-
     printf("\n=== Match Over ===\n");
     printf("Winner: %s!\n", hasAlivePokemon(player1) ? player1->name : player2->name);
     printf("\n=== Battle History ===\n");

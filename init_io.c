@@ -309,15 +309,18 @@ static void promptPlayerName(const char *prompt, char outName[NAME_LENG]) {
 }
 
 /*this assigns teame siye of 6  unique Pokémon from pool to one player */
-static void dealTeam(Player *player, const Pokemon *pool, int poolCount) {
-    int indices[TEAM_SIZE] = {0};
-    pickUniqueIndices(indices, TEAM_SIZE, poolCount);
+static void dealTeam(Player *p1, Player *p2, const Pokemon *pool, int poolCount) {
+    int indices[TEAM_SIZE * 2] = {0};
+    pickUniqueIndices(indices, TEAM_SIZE * 2, poolCount);
 
     for (int i = 0; i < TEAM_SIZE && i < poolCount; i++) {
-        player->Pokemons[i] = pool[indices[i]];
-        player->Pokemons[i].currentHp = player->Pokemons[i].maxHp;
+        p1->Pokemons[i] = pool[indices[i]];
+        p1->Pokemons[i].currentHp = p1->Pokemons[i].maxHp;
     }
-    player->currentIndex = 0;
+    for (int i = 0; i < TEAM_SIZE && (i + TEAM_SIZE) < poolCount; i++) {
+        p2->Pokemons[i] = pool[indices[i + TEAM_SIZE]];
+        p2->Pokemons[i].currentHp = p2->Pokemons[i].maxHp;
+    }
 }
 
 /*this here is the Master setup function it  loads types moves Pokémon and initializes both players */
@@ -333,8 +336,8 @@ void initialize(Type types[NUM_TYPES], Move **moves, int *moveCount,
     promptPlayerName("Enter Player 1 name: ", player1->name);
     promptPlayerName("Enter Player 2 name: ", player2->name);
 
-    dealTeam(player1, *pokemons, *pokemonCount);
-    dealTeam(player2, *pokemons, *pokemonCount);
+    
+    dealTeam(player1 , player2, *pokemons, *pokemonCount);
     player1->currentIndex = 1;
     player2->currentIndex = 1;
     /*player 1 sttart at 0,0 player 2 strats at 9,9*/
