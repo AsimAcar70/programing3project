@@ -8,7 +8,8 @@ keep these data files in the same directory as the compiled executable:
 - `pokemon.txt`
 
 ## compilation 
-compile the '.c' source files with GCC:
+compile the '.c' source files with GCC and run the program:
 
 ```bash
 gcc -Wall -Werror -Wextra *.c -o project
+./project
