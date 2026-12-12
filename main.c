@@ -19,6 +19,6 @@ int main(void) {
                &player1, &player2);
     game(&player1, &player2);               /* Run battle loop until a side has no HP > 0 */
     freeMemory(moves, pokemons, NULL);      /* Release dynamically allocated memory */
-
+     
     return EXIT_SUCCESS;                    /* Exit cleanly */
 }
