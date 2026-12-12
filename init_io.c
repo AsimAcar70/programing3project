@@ -3,9 +3,9 @@
 #include <string.h>             /* strcmp, strcpy, strcspn */
 #include "game.h"               /* Shared structs, constants, and prototypes */
 
-#define LINE_BUF_LEN 256        /* Generous line buffer for reading text files */
+#define LINE_BUF_LEN 256        /* line buffer for reading text files */
 
-/* Helper: finds an existing type index in types[0..count-1], or returns -1 */
+/* this finds an existing type index in types[0..count-1], or returns -1 */
 static int findTypeIndex(const Type types[], int count, const char *name) {
     for (int i = 0; i < count; i++) {
         if (strcmp(types[i].name, name) == 0) {
@@ -15,7 +15,7 @@ static int findTypeIndex(const Type types[], int count, const char *name) {
     return -1;
 }
 
-/* Helper: ensures a type exists in types[] up to *typeCount (max NUM_TYPES) */
+/* this here ensures a type exists in types[] up to *typeCount (max NUM_TYPES) */
 static int getOrAddTypeIndex(Type types[NUM_TYPES], int *typeCount, const char *name) {
     int idx = findTypeIndex(types, *typeCount, name);
     if (idx != -1) {
@@ -33,7 +33,7 @@ static int getOrAddTypeIndex(Type types[NUM_TYPES], int *typeCount, const char *
     (*typeCount)++;
     return idx;
 }
-/* Loads type matchups from types.txt and initializes the synthetic "None" type */
+/*as for this it Loads type matchups from types.txt and initializes the synthetic "None" type */
 void initializeTypes(Type types[NUM_TYPES], Type *noneType) {
     FILE *fp = fopen("types.txt", "r");
     if (fp == NULL) {
@@ -45,7 +45,7 @@ void initializeTypes(Type types[NUM_TYPES], Type *noneType) {
     int currentAtkIdx = -1;
     char line[LINE_BUF_LEN];
 
-    /* Zero out types array so any unused fields start clean */
+    /* Zero out types array so any unused fields can start clean */
     memset(types, 0, sizeof(Type) * NUM_TYPES);
 
     while (fgets(line, sizeof(line), fp) != NULL) {
@@ -53,7 +53,7 @@ void initializeTypes(Type types[NUM_TYPES], Type *noneType) {
         char col2[NAME_LENG];
         double mult = 0.0;
 
-        /* Match "DefendingType Multiplier" lines first */
+        /*thos is a Match "DefendingType Multiplier" lines first */
         if (sscanf(line, "%63s %63s %lf", col1, col2, &mult) == 2 && currentAtkIdx != -1) {
             int defIdx = getOrAddTypeIndex(types, &typeCount, col1);
             if (defIdx != -1) {
@@ -64,7 +64,7 @@ void initializeTypes(Type types[NUM_TYPES], Type *noneType) {
             continue;
         }
 
-        /* Otherwise check for a single-word attacking type header line */
+        /* otherwise check for a single-word attacking type header line */
         char extra[NAME_LENG];
         if (sscanf(line, "%63s %63s", col1, extra) == 1) {
             currentAtkIdx = getOrAddTypeIndex(types, &typeCount, col1);
@@ -73,21 +73,21 @@ void initializeTypes(Type types[NUM_TYPES], Type *noneType) {
 
     fclose(fp);
 
-    /* Set up the synthetic "None" type (index 18 in effects arrays) */
+    /*this sets up the synthetic "None" type (index 18 in effects arrays) */
     memset(noneType, 0, sizeof(*noneType));
     strcpy(noneType->name, "None");
     for (int j = 0; j < TYPE_EFFECTS_COUNT; j++) {
         noneType->effects[j].multiplier = 1.0;
     }
 
-    /* Populate slot 18 ("None") on every loaded type with neutral 1.0 multiplier */
+    /*in here we populate slot 18 ("None") on every loaded type with neutral 1.0 multiplier */
     for (int i = 0; i < typeCount; i++) {
         strcpy(types[i].effects[TYPE_EFFECTS_COUNT - 1].atkName, types[i].name);
         strcpy(types[i].effects[TYPE_EFFECTS_COUNT - 1].defName, "None");
         types[i].effects[TYPE_EFFECTS_COUNT - 1].multiplier = 1.0;
     }
 }
-/* Helper: counts non-blank lines in a file so we know how many structs to malloc */
+/* explaining: counts non-blank lines in a file so we know how many structs to malloc */
 static int countNonEmptyLines(const char *filename) {
     FILE *fp = fopen(filename, "r");
     if (fp == NULL) {
@@ -115,7 +115,7 @@ static int countNonEmptyLines(const char *filename) {
     return count;
 }
 
-/* Helper: resolves a type name to a Type struct (uses *noneType if "-" or "None") */
+/*it resolves a type name to a Type struct (uses *noneType if "-" or "None") */
 static Type resolveType(const char *typeName, const Type types[NUM_TYPES], const Type *noneType) {
     if (strcmp(typeName, "-") == 0 || strcmp(typeName, "None") == 0) {
         return *noneType;
@@ -127,7 +127,7 @@ static Type resolveType(const char *typeName, const Type types[NUM_TYPES], const
     return *noneType;
 }
 
-/* Dynamically allocates moves array and loads move definitions from moves.txt */
+/*this is a Dynamically allocates moves array and loads move definitions from moves.txt */
 void initializeMoves(Move **moves, int *moveCount,
                      const Type types[NUM_TYPES], const Type *noneType) {
     *moves = NULL;
@@ -188,7 +188,7 @@ void initializeMoves(Move **moves, int *moveCount,
     fclose(fp);
     *moveCount = loaded;
 }
-/* Helper: fills out[0..k-1] with k distinct random integers in [0, max - 1] */
+/* fills out[0..k-1] with k distinct random integers in [0, max - 1] */
 static void pickUniqueIndices(int *out, int k, int max) {
     if (max <= 0 || k <= 0) {
         return;
@@ -216,7 +216,7 @@ static void pickUniqueIndices(int *out, int k, int max) {
     }
 }
 
-/* Dynamically allocates pokemons array, loads stats/types, and assigns 4 random moves each */
+/*this will Dynamically allocate pokemons array, loads stats/types, and assigns 4 random moves each */
 void initializePokemons(Pokemon **pokemons, int *pokemonCount,
                         const Move *moves, int moveCount,
                         const Type types[NUM_TYPES], const Type *noneType) {
@@ -261,7 +261,7 @@ void initializePokemons(Pokemon **pokemons, int *pokemonCount,
         int spDef = 0;
         int spd = 0;
 
-        /* Expects: Name Type1 Type2 HP Attack Defense SpAtk SpDef Speed */
+        /* Expects Name Type1 Type2 HP Attack Defense SpAtk SpDef Speed */
         int parsed = sscanf(line, "%63s %63s %63s %d %d %d %d %d %d",
                             pokeName, type1Name, type2Name,
                             &hp, &atk, &def, &spAtk, &spDef, &spd);
@@ -323,7 +323,7 @@ static void dealTeam(Player *p1, Player *p2, const Pokemon *pool, int poolCount)
     }
 }
 
-/*this here is the Master setup function it  loads types moves Pokémon and initializes both players */
+/*this here is the impportant function it  loads types moves Pokémon and initializes both players */
 void initialize(Type types[NUM_TYPES], Move **moves, int *moveCount,
                 Pokemon **pokemons, int *pokemonCount,
                 Player *player1, Player *player2) {
@@ -347,7 +347,7 @@ void initialize(Type types[NUM_TYPES], Move **moves, int *moveCount,
     player2->position.x = BOARD_SIZE - 1;
     player2->position.y = 4;
 }
-/* Frees all dynamically allocated arrays safely */
+/*this Frees all dynamically allocated arrays safely */
 void freeMemory(Move *moves, Pokemon *pokemons, RoundLog *logs) {
     free(moves);
     free(pokemons);

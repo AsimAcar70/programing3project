@@ -5,7 +5,7 @@
 
 #define LINE_BUF_LEN 256
 
-/* Helper: appends a formatted message safely to logBuf */
+/* appends a formatted message safely to logBuf */
 static void appendLog(char *logBuf, size_t logSize, const char *msg) {
     if (logBuf != NULL && logSize > 1) {
         strncat(logBuf, msg, logSize - strlen(logBuf) - 1);
@@ -39,7 +39,7 @@ void printBoard(const Player *player1, const Player *player2) {
     printf("Distance: %d\n\n", calculateDistance(player1->position, player2->position));
 }
 
-/* Helper: looks up single defending type multiplier for moveType */
+/* this one looks up single defending type multiplier for moveType */
 static double getSingleTypeMult(Type moveType, const char *defName) {
     if (defName[0] == '\0' || strcmp(defName, "None") == 0) return 1.0;
     for (int j = 0; j < TYPE_EFFECTS_COUNT; j++) {
@@ -50,7 +50,7 @@ static double getSingleTypeMult(Type moveType, const char *defName) {
     return 1.0;
 }
 
-/* Helper: switches active Pokemon automatically if current one fainted */
+/* as for this it switches active Pokemon automatically if current one fainted */
 static void ensureActiveAlive(Player *player) {
     int idx = player->currentIndex;
     if (idx < 0 || idx >= TEAM_SIZE || player->Pokemons[idx].currentHp <= 0) {
@@ -64,7 +64,7 @@ static void ensureActiveAlive(Player *player) {
     }
 }
 
-/* Helper: returns 1 if at least one Pokemon on the team has currentHp > 0 */
+/* returns 1 if at least one Pokemon on the team has currentHp > 0 */
 static int hasAlivePokemon(const Player *player) {
     for (int i = 0; i < TEAM_SIZE; i++) {
         if (player->Pokemons[i].currentHp > 0) return 1;
@@ -72,7 +72,7 @@ static int hasAlivePokemon(const Player *player) {
     return 0;
 }
 
-/* Helper: executes one player's attack if within range and appends summary */
+/* you can know from the name this executes one player's attack if within range and appends summary */
 static void executeAttack(Player *attacker, Player *defender, int moveIdx,
                           char *logBuf, size_t logSize) {
     Pokemon *atkPoke = &attacker->Pokemons[attacker->currentIndex];
@@ -139,7 +139,7 @@ void applyDamage(Player *player1, Player *player2,
     if (secondChoice == 1) executeAttack(second, first, secondMove, summaryOut, summarySize);
 }
 
-/* Helper: reads action (1=Attack, 2=Change Pokemon, 3=Move) and follow-up choice */
+/* explaniaton: this reads action (1=Attack, 2=Change Pokemon, 3=Move) and follow-up choice */
 static void gatherChoice(const Player *player, const Player *opponent,
                          int *choiceOut, int *moveIdxOut, int *switchIdxOut, Position *targetOut) {
     Pokemon active = player->Pokemons[player->currentIndex];
@@ -195,7 +195,7 @@ static void gatherChoice(const Player *player, const Player *opponent,
     }
 }
 
-/* Helper: applies one player's movement if destination is not currently occupied */
+/* here it applies one player's movement if destination is not currently occupied */
 static void applyMove(Player *mover, const Player *other, Position target,
                       char *logBuf, size_t logSize) {
     char line[LINE_BUF_LEN];
@@ -209,7 +209,7 @@ static void applyMove(Player *mover, const Player *other, Position target,
     appendLog(logBuf, logSize, line);
 }
 
-/* Runs one full round: gathers inputs, switches, moves by speed, then attacks */
+/* runs one full round: gathers inputs, switches, moves by speed, then attacks */
 void roundTurn(int roundNumber, Player *player1, Player *player2, RoundLog *logEntry) {
     int p1Choice, p1Move, p1Switch;
     int p2Choice, p2Move, p2Switch;
