@@ -9,7 +9,7 @@
 #define POKEMON_TYPES_COUNT 2 /*a pokemon can have 2 types one of the 2 can be none or empty*/
 #define POKEMON_MOVES_COUNT 4 /*each of these pokemons have 4 moves to play*/
 #define TEAM_SIZE 6 /*one player can play with 6 pokemons*/
-#define SUMM_LENGTH 1024 /*a fixed size for arrayof vchars to store the game/round log*/
+#define SUMM_LENGTH 200 /*a fixed size for arrayof vchars to store the game/round log*/
 #include <stddef.h> /*provides size_t for buffer length parameters*/
 
 typedef struct /*this struct stores the ovarall damge coused by the attack */{
@@ -67,7 +67,7 @@ typedef struct /*stores one round at a time*/{
     char summary[SUMM_LENGTH];
 }RoundLog;
  
-void initialize(Type types[NUM_TYPES], Move **moves, int *moveCount, Pokemon **pokemons, int *pokemonCcount,
+void initialize(Type types[NUM_TYPES], Move **moves, int *moveCount, Pokemon **pokemons, int *pokemonCount,
                  Player *player1, Player *player2);
 void initializeTypes(Type types[NUM_TYPES], Type *noneType);
 void initializeMoves(Move **moves, int *moveCount,

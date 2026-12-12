@@ -335,13 +335,14 @@ void initialize(Type types[NUM_TYPES], Move **moves, int *moveCount,
 
     dealTeam(player1, *pokemons, *pokemonCount);
     dealTeam(player2, *pokemons, *pokemonCount);
-
+    player1->currentIndex = 1;
+    player2->currentIndex = 1;
     /*player 1 sttart at 0,0 player 2 strats at 9,9*/
     player1->position.x = 0;
-    player1->position.y = 0;
+    player1->position.y = 4;
 
     player2->position.x = BOARD_SIZE - 1;
-    player2->position.y = BOARD_SIZE - 1;
+    player2->position.y = 4;
 }
 /* Frees all dynamically allocated arrays safely */
 void freeMemory(Move *moves, Pokemon *pokemons, RoundLog *logs) {

@@ -1,281 +1,56 @@
-#include <math.h>               
-#include <stdio.h>              
-#include <stdlib.h>             
-#include <string.h>             
-#include "game.h"/* for structs, constants, and prototypes */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "game.h"
+
 #define LINE_BUF_LEN 256
-/*calculate euclidean the distance between 2 board positions*/
-int calculateDistance(Position a, Position b) {
-    double dx = (double)(a.x - b.x);
-    double dy = (double)(a.y - b.y);
-    return (int)sqrt(dx * dx + dy * dy);
+
+/* Helper: appends a formatted message safely to logBuf */
+static void appendLog(char *logBuf, size_t logSize, const char *msg) {
+    if (logBuf != NULL && logSize > 1) {
+        strncat(logBuf, msg, logSize - strlen(logBuf) - 1);
+    }
 }
-/* Prints the BOARD_SIZE x BOARD_SIZE grid with Player 1 and Player 2 positions */
+
+/* Returns Manhattan distance |x1 - x2| + |y1 - y2| between two positions */
+int calculateDistance(Position a, Position b) {
+    return abs(a.x - b.x) + abs(a.y - b.y);
+}
+
+/* Prints 10x10 board with row/column indices, active Pokemon info, and distance */
 void printBoard(const Player *player1, const Player *player2) {
-    printf("\n=== Battle Board ===\n");
+    printf("\n   0 1 2 3 4 5 6 7 8 9\n");
     for (int y = 0; y < BOARD_SIZE; y++) {
+        printf("%d  ", y);
         for (int x = 0; x < BOARD_SIZE; x++) {
-            int p1Here = (player1->position.x == x && player1->position.y == y);
-            int p2Here = (player2->position.x == x && player2->position.y == y);
-
             char cell = '.';
-            if (p1Here && p2Here) {
-                cell = 'X';
-            } else if (p1Here) {
-                cell = '1';
-            } else if (p2Here) {
-                cell = '2';
-            }
-
+            if (player1->position.x == x && player1->position.y == y) cell = '1';
+            else if (player2->position.x == x && player2->position.y == y) cell = '2';
             printf("%c ", cell);
         }
         printf("\n");
     }
-    printf("Legend: 1 = %s | 2 = %s | X = Both | . = Empty\n\n",
-           player1->name, player2->name);
+    const Pokemon *p1 = &player1->Pokemons[player1->currentIndex];
+    const Pokemon *p2 = &player2->Pokemons[player2->currentIndex];
+    printf("1: %s %d/%d HP (%d,%d)\n", p1->name, p1->currentHp, p1->maxHp,
+           player1->position.x, player1->position.y);
+    printf("2: %s %d/%d HP (%d,%d)\n", p2->name, p2->currentHp, p2->maxHp,
+           player2->position.x, player2->position.y);
+    printf("Distance: %d\n\n", calculateDistance(player1->position, player2->position));
 }
-/*this here returns the combined effectiveness of moveType against a defenders 2 types*/
-static double getTypeMultiplier(Type moveType, const Pokemon *defender) {
-    double mult = 1.0;
-    for (int i = 0; i < 2; i++) {
-        const char *defName = defender->types[i].name;
-        if (defName[0] == '\0' || strcmp(defName, "None") == 0) {
-            continue;}
-        for (int j = 0; j < TYPE_EFFECTS_COUNT; j++) {
-            if (strcmp(moveType.effects[j].defName, defName) == 0) {
-                mult *= moveType.effects[j].multiplier;
-                break;
-            }
+
+/* Helper: looks up single defending type multiplier for moveType */
+static double getSingleTypeMult(Type moveType, const char *defName) {
+    if (defName[0] == '\0' || strcmp(defName, "None") == 0) return 1.0;
+    for (int j = 0; j < TYPE_EFFECTS_COUNT; j++) {
+        if (strcmp(moveType.effects[j].defName, defName) == 0) {
+            return moveType.effects[j].multiplier;
         }
     }
-
-    return mult;
+    return 1.0;
 }
 
-/* Helper: executes one player's attack if within move range and appends to log */
-static void executeAttack(Player *attacker, Player *defender, int moveIdx,
-                          char *logBuf, size_t logSize) {
-    Pokemon *atkPoke = &attacker->Pokemons[attacker->currentIndex];
-    Pokemon *defPoke = &defender->Pokemons[defender->currentIndex];
-
-    if (atkPoke->currentHp <= 0 || defPoke->currentHp <= 0) {
-        return;
-    }
-
-    if (moveIdx < 0 || moveIdx >= POKEMON_MOVES_COUNT) {
-        moveIdx = 0;
-    }
-    Move move = atkPoke->moves[moveIdx];
-
-    int dist = calculateDistance(attacker->position, defender->position);
-    char line[LINE_BUF_LEN];
-
-    if (dist > move.range) {
-        snprintf(line, sizeof(line), "%s tried %s, but %s is out of range (dist %d > %d).\n",
-                 atkPoke->name, move.name, defPoke->name, dist, move.range);
-        strncat(logBuf, line, logSize - strlen(logBuf) - 1);
-        return;
-    }
-
-    int atkStat = (move.category == MOVE_PHYSICAL) ? atkPoke->attack : atkPoke->spAtk;
-    int defStat = (move.category == MOVE_PHYSICAL) ? defPoke->defense : defPoke->spDef;
-    if (defStat <= 0) {
-        defStat = 1;
-    }
-
-    double effectiveness = getTypeMultiplier(move.type, defPoke);
-    double rawDamage = ((2.0 * move.power * ((double)atkStat / (double)defStat)) / 5.0) + 2.0;
-    int finalDamage = (int)(rawDamage * effectiveness);
-    if (finalDamage < 1 && move.power > 0.0) {
-        finalDamage = 1;
-    }
-
-    defPoke->currentHp -= finalDamage;
-    if (defPoke->currentHp < 0) {
-        defPoke->currentHp = 0;
-    }
-
-    snprintf(line, sizeof(line), "%s used %s on %s (%.2gx, -%d HP -> %d/%d).\n",
-             atkPoke->name, move.name, defPoke->name, effectiveness,
-             finalDamage, defPoke->currentHp, defPoke->maxHp);
-    strncat(logBuf, line, logSize - strlen(logBuf) - 1);
-}
-
-/* Resolves movement, switching, and move attacks for both players in a round */
-void applyDamage(Player *player1, Player *player2,
-                 int p1Choice, int p1MoveIdx, Position p1OldPos,
-                 int p2Choice, int p2MoveIdx, Position p2OldPos,
-                 char *logBuf, size_t logSize) {
-    (void)p1OldPos;
-    (void)p2OldPos;
-
-    if (logBuf != NULL && logSize > 0) {
-        logBuf[0] = '\0';
-    }
-
-    /* Choice convention: 1 = Move/Attack, 2 = Move position, 3 = Switch Pokemon */
-    int p1Speed = player1->Pokemons[player1->currentIndex].speed;
-    int p2Speed = player2->Pokemons[player2->currentIndex].speed;
-
-    Player *first = (p1Speed >= p2Speed) ? player1 : player2;
-    Player *second = (p1Speed >= p2Speed) ? player2 : player1;
-    int firstChoice = (p1Speed >= p2Speed) ? p1Choice : p2Choice;
-    int secondChoice = (p1Speed >= p2Speed) ? p2Choice : p1Choice;
-    int firstMove = (p1Speed >= p2Speed) ? p1MoveIdx : p2MoveIdx;
-    int secondMove = (p1Speed >= p2Speed) ? p2MoveIdx : p1MoveIdx;
-
-    if (firstChoice == 1 && logBuf != NULL && logSize > 1) {
-        executeAttack(first, second, firstMove, logBuf, logSize);
-    }
-    if (secondChoice == 1 && logBuf != NULL && logSize > 1) {
-        executeAttack(second, first, secondMove, logBuf, logSize);
-    }
-}
-/* Helper: prompts player for direction and steps (1-2) and updates position */
-static void movePlayer(Player *player, char *logBuf, size_t logSize) {
-    int dir = 0;
-    int steps = 1;
-
-    printf("%s, choose direction (1=Up, 2=Down, 3=Left, 4=Right): ", player->name);
-    if (scanf("%d", &dir) != 1) {
-        while (getchar() != '\n') {}
-        return;
-    }
-
-    printf("Steps (1 or 2): ");
-    if (scanf("%d", &steps) != 1) {
-        while (getchar() != '\n') {}
-        steps = 1;
-    }
-    if (steps < 1) steps = 1;
-    if (steps > 2) steps = 2;
-
-    if (dir == 1) player->position.y -= steps;
-    else if (dir == 2) player->position.y += steps;
-    else if (dir == 3) player->position.x -= steps;
-    else if (dir == 4) player->position.x += steps;
-
-    if (player->position.x < 0) player->position.x = 0;
-    if (player->position.x >= BOARD_SIZE) player->position.x = BOARD_SIZE - 1;
-    if (player->position.y < 0) player->position.y = 0;
-    if (player->position.y >= BOARD_SIZE) player->position.y = BOARD_SIZE - 1;
-    
-    if (logBuf != NULL && logSize > 1) {
-        char line[LINE_BUF_LEN];
-        snprintf(line, sizeof(line), "%s moved to (%d, %d).\n",
-                 player->name, player->position.x, player->position.y);
-        strncat(logBuf, line, logSize - strlen(logBuf) - 1);
-    }
-}
-
-/* Helper: displays alive team members and switches active Pokemon */
-static void switchPokemon(Player *player, char *logBuf, size_t logSize) {
-    printf("%s's available Pokemon:\n", player->name);
-    for (int i = 0; i < TEAM_SIZE; i++) {
-        printf("  %d) %s (HP: %d/%d)\n",
-               i + 1, player->Pokemons[i].name,
-               player->Pokemons[i].currentHp, player->Pokemons[i].maxHp);
-    }
-
-    int pick = 0;
-    printf("Select Pokemon (1-%d): ", TEAM_SIZE);
-    if (scanf("%d", &pick) != 1) {
-        while (getchar() != '\n') {}
-        return;
-    }
-    char line[LINE_BUF_LEN];
-    if (pick >= 1 && pick <= TEAM_SIZE && player->Pokemons[pick - 1].currentHp > 0) {
-        player->currentIndex = pick-1;
-        printf("%s sent out %s!\n", player->name, player->Pokemons[pick - 1].name);
-         if (logBuf != NULL && logSize > 1) {
-            snprintf(line, sizeof(line), "%s sent out %s.\n",
-                     player->name, player->Pokemons[pick - 1].name);
-            strncat(logBuf, line, logSize - strlen(logBuf) - 1);
-        }  
-    } else {
-        printf("Invalid or fainted selection; keeping current Pokemon.\n");
-        if (logBuf != NULL && logSize > 1) {
-            snprintf(line, sizeof(line), "%s kept active Pokemon.\n", player->name);
-            strncat(logBuf, line, logSize - strlen(logBuf) - 1);
-        }
-    }
-}
-
-/* Helper: gathers one player's action for the round */
-static void promptPlayerTurn(Player *player, int *outChoice, int *outMoveIdx, char *logBuf, size_t logSize) {
-    int idx = player->currentIndex;
-    if (idx < 0 || idx >= TEAM_SIZE) idx = 0;
-    Pokemon *active = &player->Pokemons[idx];
-
-    printf("\n--- %s's Turn | Active: %s (HP: %d/%d) | Pos: (%d, %d) ---\n",
-           player->name, active->name, active->currentHp, active->maxHp,
-           player->position.x, player->position.y);
-    printf("1) Attack   2) Move   3) Switch Pokemon\nChoose action: ");
-
-    int choice = 1;
-    if (scanf("%d", &choice) != 1) {
-        while (getchar() != '\n') {}
-        choice = 1;
-    }
-
-    *outChoice = choice;
-    *outMoveIdx = 0;
-
-    if (choice == 1) {
-        for (int m = 0; m < POKEMON_MOVES_COUNT; m++) {
-            printf("  %d) %s (Pow: %.0f, Range: %d)\n",
-                   m + 1, active->moves[m].name,
-                   active->moves[m].power, active->moves[m].range);
-        }
-        int movePick = 1;
-        printf("Select move (1-%d): ", POKEMON_MOVES_COUNT);
-        if (scanf("%d", &movePick) == 1 && movePick >= 1 && movePick <= POKEMON_MOVES_COUNT) {
-            *outMoveIdx = movePick - 1;
-        }
-    } else if (choice == 2) {
-        movePlayer(player, logBuf, logSize);
-    } else if (choice == 3) {
-        switchPokemon(player, logBuf, logSize);
-    }
-}
-
-/* Executes one full turn for both players and prints battle log */
-void roundTurn(int roundNumber, Player *player1, Player *player2,RoundLog *logEntry) {
-    Position p1OldPos = player1->position;
-    Position p2OldPos = player2->position;
-    int p1Choice = 1, p1MoveIdx = 0;
-    int p2Choice = 1, p2MoveIdx = 0;
-    char logBuf[SUMM_LENGTH] = {0};
-    
-    printf("\n==================== Round %d ====================\n", roundNumber);
-    promptPlayerTurn(player1, &p1Choice, &p1MoveIdx, logBuf, sizeof(logBuf));
-    promptPlayerTurn(player2, &p2Choice, &p2MoveIdx, logBuf, sizeof(logBuf));
-    
-    
-    applyDamage(player1, player2,
-                p1Choice, p1MoveIdx, p1OldPos,
-                p2Choice, p2MoveIdx, p2OldPos,
-                logBuf, sizeof(logBuf));
-
-    if (logBuf[0] != '\0') {
-        printf("\n=== Round Summary ===\n%s", logBuf);
-    }
-     if (logEntry != NULL) {
-        logEntry->roundNumber = roundNumber;
-        snprintf(logEntry->summary, SUMM_LENGTH, "%s", logBuf);
-    }
-}
-/* Helper: returns 1 if at least one Pokemon on the player's team has HP > 0 */
-static int hasAlivePokemon(const Player *player) {
-    for (int i = 0; i < TEAM_SIZE; i++) {
-        if (player->Pokemons[i].currentHp > 0) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-/* Helper: switches active Pokemon automatically if the current one faints */
+/* Helper: switches active Pokemon automatically if current one fainted */
 static void ensureActiveAlive(Player *player) {
     int idx = player->currentIndex;
     if (idx < 0 || idx >= TEAM_SIZE || player->Pokemons[idx].currentHp <= 0) {
@@ -289,29 +64,226 @@ static void ensureActiveAlive(Player *player) {
     }
 }
 
-/* Runs the main battle loop until one player has no surviving Pokemon */
+/* Helper: returns 1 if at least one Pokemon on the team has currentHp > 0 */
+static int hasAlivePokemon(const Player *player) {
+    for (int i = 0; i < TEAM_SIZE; i++) {
+        if (player->Pokemons[i].currentHp > 0) return 1;
+    }
+    return 0;
+}
+
+/* Helper: executes one player's attack if within range and appends summary */
+static void executeAttack(Player *attacker, Player *defender, int moveIdx,
+                          char *logBuf, size_t logSize) {
+    Pokemon *atkPoke = &attacker->Pokemons[attacker->currentIndex];
+    Pokemon *defPoke = &defender->Pokemons[defender->currentIndex];
+    if (atkPoke->currentHp <= 0 || defPoke->currentHp <= 0) return;
+
+    if (moveIdx < 0 || moveIdx >= POKEMON_MOVES_COUNT) moveIdx = 0;
+    Move move = atkPoke->moves[moveIdx];
+    int dist = calculateDistance(attacker->position, defender->position);
+    char line[LINE_BUF_LEN];
+
+    if (dist > move.range) {
+        snprintf(line, sizeof(line), "%s is out of range! (distance %d, range %d)\n",
+                 move.name, dist, move.range);
+        printf("%s", line);
+        appendLog(logBuf, logSize, line);
+        return;
+    }
+
+    int atkStat = (move.category == MOVE_PHYSICAL) ? atkPoke->attack : atkPoke->spAtk;
+    int defStat = (move.category == MOVE_PHYSICAL) ? defPoke->defense : defPoke->spDef;
+    if (defStat <= 0) defStat = 1;
+
+    double eff1 = getSingleTypeMult(move.type, defPoke->types[0].name);
+    double eff2 = getSingleTypeMult(move.type, defPoke->types[1].name);
+    double stab = (strcmp(move.type.name, atkPoke->types[0].name) == 0 ||
+                   strcmp(move.type.name, atkPoke->types[1].name) == 0) ? 1.5 : 1.0;
+
+    int damage = (int)(move.power * ((double)atkStat / (double)defStat) * eff1 * eff2 * stab);
+    if (damage < 1 && move.power > 0.0) damage = 1;
+
+    defPoke->currentHp -= damage;
+    if (defPoke->currentHp < 0) defPoke->currentHp = 0;
+
+    snprintf(line, sizeof(line), "%s used %s (%d damage)\n", atkPoke->name, move.name, damage);
+    printf("%s", line);
+    appendLog(logBuf, logSize, line);
+
+    if (defPoke->currentHp <= 0) {
+        ensureActiveAlive(defender);
+    }
+}
+
+/* Resolves attacks in speed order; switching/moving players do not attack */
+void applyDamage(Player *player1, Player *player2,
+                 int p1Choice, int p1MoveIdx, Position p1OldPos,
+                 int p2Choice, int p2MoveIdx, Position p2OldPos,
+                 char *summaryOut, size_t summarySize) {
+    (void)p1OldPos;
+    (void)p2OldPos;
+
+    int p1Speed = player1->Pokemons[player1->currentIndex].speed;
+    int p2Speed = player2->Pokemons[player2->currentIndex].speed;
+    int p1First = (p1Speed >= p2Speed);
+
+    Player *first = p1First ? player1 : player2;
+    Player *second = p1First ? player2 : player1;
+    int firstChoice = p1First ? p1Choice : p2Choice;
+    int secondChoice = p1First ? p2Choice : p1Choice;
+    int firstMove = p1First ? p1MoveIdx : p2MoveIdx;
+    int secondMove = p1First ? p2MoveIdx : p1MoveIdx;
+
+    if (firstChoice == 1) executeAttack(first, second, firstMove, summaryOut, summarySize);
+    if (secondChoice == 1) executeAttack(second, first, secondMove, summaryOut, summarySize);
+}
+
+/* Helper: reads action (1=Attack, 2=Change Pokemon, 3=Move) and follow-up choice */
+static void gatherChoice(const Player *player, const Player *opponent,
+                         int *choiceOut, int *moveIdxOut, int *switchIdxOut, Position *targetOut) {
+    Pokemon active = player->Pokemons[player->currentIndex];
+    printf("\n%s (%s, HP %d/%d) - 1: Attack | 2: Change Pokemon | 3: Move\nChoice: ",
+           player->name, active.name, active.currentHp, active.maxHp);
+    if (scanf("%d", choiceOut) != 1 || *choiceOut < 1 || *choiceOut > 3) {
+        while (getchar() != '\n') {}
+        *choiceOut = 1;
+    }
+
+    *moveIdxOut = 0;
+    *switchIdxOut = player->currentIndex;
+    *targetOut = player->position;
+
+    if (*choiceOut == 1) {
+        for (int m = 0; m < POKEMON_MOVES_COUNT; m++) {
+            printf("%d- %s (range %d)\n", m + 1, active.moves[m].name, active.moves[m].range);
+        }
+        int pick = 1;
+        printf("Please select a move: ");
+        if (scanf("%d", &pick) == 1 && pick >= 1 && pick <= POKEMON_MOVES_COUNT) {
+            *moveIdxOut = pick - 1;
+        }
+    } else if (*choiceOut == 2) {
+        for (int i = 0; i < TEAM_SIZE; i++) {
+            if (player->Pokemons[i].currentHp > 0) {
+                printf("%d - %s\n", i + 1, player->Pokemons[i].name);
+            }
+        }
+        int pick = player->currentIndex + 1;
+        printf("Please select a Pokemon to switch: ");
+        if (scanf("%d", &pick) == 1 && pick >= 1 && pick <= TEAM_SIZE &&
+            player->Pokemons[pick - 1].currentHp > 0) {
+            *switchIdxOut = pick - 1;
+        }
+    } else if (*choiceOut == 3) {
+        while (1) {
+            Position cand;
+            printf("Please enter target x and y: ");
+            if (scanf("%d %d", &cand.x, &cand.y) != 2) {
+                while (getchar() != '\n') {}
+                continue;
+            }
+            int dist = calculateDistance(player->position, cand);
+            int onOpponent = (cand.x == opponent->position.x && cand.y == opponent->position.y);
+            if (cand.x >= 0 && cand.x < BOARD_SIZE && cand.y >= 0 && cand.y < BOARD_SIZE &&
+                !onOpponent && dist >= 1 && dist <= 3) {
+                *targetOut = cand;
+                break;
+            }
+            printf("Invalid cell! Must be in 0..9, not opponent's cell, distance 1..3.\n");
+        }
+    }
+}
+
+/* Helper: applies one player's movement if destination is not currently occupied */
+static void applyMove(Player *mover, const Player *other, Position target,
+                      char *logBuf, size_t logSize) {
+    char line[LINE_BUF_LEN];
+    if (target.x == other->position.x && target.y == other->position.y) {
+        snprintf(line, sizeof(line), "%s's move was blocked!\n", mover->name);
+    } else {
+        mover->position = target;
+        snprintf(line, sizeof(line), "%s moved to (%d,%d)\n",
+                 mover->name, mover->position.x, mover->position.y);
+    }
+    appendLog(logBuf, logSize, line);
+}
+
+/* Runs one full round: gathers inputs, switches, moves by speed, then attacks */
+void roundTurn(int roundNumber, Player *player1, Player *player2, RoundLog *logEntry) {
+    int p1Choice, p1Move, p1Switch;
+    int p2Choice, p2Move, p2Switch;
+    Position p1Old = player1->position, p2Old = player2->position;
+    Position p1Target, p2Target;
+    char logBuf[SUMM_LENGTH] = {0};
+
+    printBoard(player1, player2);
+    gatherChoice(player1, player2, &p1Choice, &p1Move, &p1Switch, &p1Target);
+    gatherChoice(player2, player1, &p2Choice, &p2Move, &p2Switch, &p2Target);
+
+    if (p1Choice == 2) {
+        player1->currentIndex = p1Switch;
+        char line[LINE_BUF_LEN];
+        snprintf(line, sizeof(line), "%s switched to %s\n",
+                 player1->name, player1->Pokemons[p1Switch].name);
+        appendLog(logBuf, sizeof(logBuf), line);
+    }
+    if (p2Choice == 2) {
+        player2->currentIndex = p2Switch;
+        char line[LINE_BUF_LEN];
+        snprintf(line, sizeof(line), "%s switched to %s\n",
+                 player2->name, player2->Pokemons[p2Switch].name);
+        appendLog(logBuf, sizeof(logBuf), line);
+    }
+
+    int p1Faster = (player1->Pokemons[player1->currentIndex].speed >=
+                    player2->Pokemons[player2->currentIndex].speed);
+    if (p1Faster) {
+        if (p1Choice == 3) applyMove(player1, player2, p1Target, logBuf, sizeof(logBuf));
+        if (p2Choice == 3) applyMove(player2, player1, p2Target, logBuf, sizeof(logBuf));
+    } else {
+        if (p2Choice == 3) applyMove(player2, player1, p2Target, logBuf, sizeof(logBuf));
+        if (p1Choice == 3) applyMove(player1, player2, p1Target, logBuf, sizeof(logBuf));
+    }
+
+    applyDamage(player1, player2, p1Choice, p1Move, p1Old, p2Choice, p2Move, p2Old,
+                logBuf, sizeof(logBuf));
+
+    if (logEntry != NULL) {
+        logEntry->roundNumber = roundNumber;
+        snprintf(logEntry->summary, SUMM_LENGTH, "%s", logBuf);
+    }
+}
+
+/* Main battle loop: grows RoundLog history with realloc each round and frees at end */
 void game(Player *player1, Player *player2) {
     int roundNum = 1;
-    RoundLog currentLog;
+    RoundLog *history = NULL;
+    int historyCount = 0;
 
     while (hasAlivePokemon(player1) && hasAlivePokemon(player2)) {
         ensureActiveAlive(player1);
         ensureActiveAlive(player2);
-        if (!hasAlivePokemon(player1) || !hasAlivePokemon(player2)) {
-            break;
-        }
+        if (!hasAlivePokemon(player1) || !hasAlivePokemon(player2)) break;
 
-        printBoard(player1, player2);
-        roundTurn(roundNum, player1, player2, &currentLog);
+        RoundLog *grown = (RoundLog *)realloc(history, sizeof(RoundLog) * (size_t)(historyCount + 1));
+        if (grown == NULL) {
+            perror("Failed to reallocate battle history");
+            free(history);
+            exit(EXIT_FAILURE);
+        }
+        history = grown;
+        historyCount++;
+
+        roundTurn(roundNum, player1, player2, &history[historyCount - 1]);
         roundNum++;
     }
 
     printf("\n=== Match Over ===\n");
-    if (hasAlivePokemon(player1)) {
-        printf("Winner: %s!\n", player1->name);
-    } else if (hasAlivePokemon(player2)) {
-        printf("Winner: %s!\n", player2->name);
-    } else {
-        printf("Match ended in a draw!\n");
+    printf("Winner: %s!\n", hasAlivePokemon(player1) ? player1->name : player2->name);
+    printf("\n=== Battle History ===\n");
+    for (int i = 0; i < historyCount; i++) {
+        printf("Round %d: %s", history[i].roundNumber, history[i].summary);
     }
+    free(history);
 }
